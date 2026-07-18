@@ -1,50 +1,94 @@
-# Welcome to your Expo app 👋
+# KẾ HOẠCH TRIỂN KHAI BÀI THI MMA301 - SPRING 26 (FOODS)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+[cite_start]**Thời gian:** 85 Phút [cite: 301] | [cite_start]**Chiến thuật:** Expo Router & Strict Data [cite: 372, 426]
 
-## Get started
+---
 
-1. Install dependencies
+## STRUCTURE TREE:
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```
+MMA301PE_SP26_SE181234/
+├── .env                        # BẮT BUỘC: Chứa biến EXPO_PUBLIC_API_URL [cite: 135]
+├── app/
+│   ├── _layout.tsx             # (Giữ nguyên) Stack gốc chứa Tabs và Detail
+│   ├── (tabs)/
+│   │   ├── _layout.tsx         # SỬA: Cấu hình 3 Tabs (Home, Favorite, Gourmet)
+│   │   ├── index.tsx           # SỬA: Biến thành HomeScreen
+│   │   ├── favorite.tsx        # ĐỔI TÊN từ explore.tsx: Biến thành FavoriteScreen
+│   │   └── gourmet.tsx         # TẠO MỚI: Biến thành GourmetScreen
+│   └── detail.tsx              # TẠO MỚI: Màn hình Detail (Nằm ngoài tabs để full màn hình)
+├── components/
+│   └── FoodItem.tsx            # TẠO MỚI: Component dùng chung cho cả 3 màn hình
+├── services/
+│   └── foodService.ts          # TẠO MỚI: Tầng gọi API thuần túy
+└── utils/
+    └── storage.ts              # TẠO MỚI: Xử lý AsyncStorage
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+---
 
-## Learn more
+## BƯỚC 1: KHỞI TẠO & CẤU HÌNH API (10 Phút)
 
-To learn more about developing your project with Expo, look at the following resources:
+1. [cite_start]**Khởi tạo dự án:** Mở terminal chạy lệnh `npx create-expo-app <StudentCode>` để sinh ra template Expo Router mặc định[cite: 414, 426].
+2. [cite_start]**Biến môi trường:** Tạo file `.env` và cấu hình `EXPO_PUBLIC_API_URL`[cite: 304]. [cite_start]Tuyệt đối không hardcode URL để tránh bị 0 điểm[cite: 305].
+3. [cite_start]**MockAPI:** Tạo resource và import dữ liệu từ `data.json`[cite: 309].
+4. [cite_start]**Strict Service (`src/services/foodService.ts`):** Viết hàm lấy dữ liệu phụ thuộc hoàn toàn vào `.env`, tự động ném lỗi trực tiếp nếu thất bại thay vì dùng fallback[cite: 366, 374].
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+---
 
-## Join the community
+## BƯỚC 2: TÁI CẤU TRÚC EXPO ROUTER (5 Phút)
 
-Join our community of developers creating universal apps.
+[cite_start]Tận dụng tối đa thư mục `app/` có sẵn để tiết kiệm thời gian[cite: 433]:
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+1. [cite_start]**Tab Navigator (`app/(tabs)/_layout.tsx`):** Cấu hình lại 3 tab chính: Home, Favorite, và Gourmet[cite: 430].
+2. [cite_start]**Màn hình Home:** Sử dụng trực tiếp file `app/(tabs)/index.tsx`[cite: 434].
+3. [cite_start]**Màn hình Favorite:** Đổi tên file `explore.tsx` có sẵn thành `favorite.tsx`[cite: 434].
+4. [cite_start]**Màn hình Gourmet & Detail:** Tạo mới file `app/(tabs)/gourmet.tsx` và `app/detail.tsx` (đặt file detail bên ngoài `(tabs)` để hiển thị full màn hình)[cite: 427].
+
+---
+
+## BƯỚC 3: MÀN HÌNH CỐT LÕI - HOME & DETAIL (25 Phút)
+
+### 3.1 Màn hình Home (`index.tsx`)
+
+- [cite_start]**Lấy dữ liệu & Sắp xếp:** Fetch API và áp dụng `.sort((a, b) => b.calories - a.calories)` để sắp xếp giảm dần theo calories ngay lập tức[cite: 309, 322].
+- **Hiển thị Item:**
+  - [cite_start]Convert rating sang dạng chuỗi sao: `const stars = '★'.repeat(item.rating)`[cite: 310, 323].
+  - [cite_start]Nếu `isVegetarian` là true, hiển thị nổi bật bằng icon[cite: 310].
+- **Lọc (Filter):** Triển khai bộ lọc theo quốc gia (`nation`)[cite: 309].
+- [cite_start]**Điều hướng:** Sử dụng hook `useRouter` để điều hướng, đồng thời dùng `JSON.stringify` để ép kiểu object `food` thành chuỗi và truyền qua params[cite: 431, 432].
+
+### 3.2 Màn hình Detail (`detail.tsx`)
+
+- [cite_start]**Nhận dữ liệu:** Khôi phục object từ chuỗi truyền sang bằng `JSON.parse`[cite: 432].
+- **Màu Calories:** Dùng `if/else` để đổi màu hiển thị calories: 700-900 (Xanh lá), 901-1300 (Vàng), >1300 (Đỏ)[cite: 312].
+
+---
+
+## BƯỚC 4: LƯU TRỮ LOCAL & MÀN HÌNH FAVORITE (20 Phút)
+
+### 4.1 Utils Storage
+
+- [cite_start]Tạo file `src/utils/storage.ts` chứa các hàm thao tác với `AsyncStorage` (lưu, xóa đơn lẻ, xóa toàn bộ)[cite: 326, 427].
+
+### 4.2 Màn hình Favorite (`favorite.tsx`)
+
+- [cite_start]Đọc và hiển thị danh sách từ AsyncStorage[cite: 313].
+- **Hộp thoại xác nhận (Alert.alert):** Yêu cầu bắt buộc là phải có hộp thoại xác nhận khi xóa một item hoặc xóa tất cả[cite: 314]. Xóa xong giao diện phải tự cập nhật ngay[cite: 314]. Việc quên bọc Alert sẽ khiến bạn mất toàn bộ điểm phần này[cite: 329].
+
+---
+
+## BƯỚC 5: BỘ LỌC ĐA ĐIỀU KIỆN - GOURMET (15 Phút)
+
+- [cite_start]**Lọc 3 điều kiện:** Thực hiện hàm `.filter()` để tìm các món ăn thỏa mãn: `isVegetarian === true` & `rating >= 4` & `calories > 800`[cite: 315].
+- [cite_start]**Sắp xếp A-Z:** Áp dụng hàm `a.nation.localeCompare(b.nation)` để sắp xếp chuỗi quốc gia tăng dần[cite: 316].
+- **Tái sử dụng logic:** Tích hợp nút thao tác Favorite (kèm hộp thoại Alert) và chức năng điều hướng sang Detail tương tự các màn hình khác[cite: 315].
+
+---
+
+## BƯỚC 6: ĐÓNG GÓI & NỘP BÀI (10 Phút)
+
+1. Tắt Metro Bundler (Ctrl + C)[cite: 332].
+2. Kiểm tra ứng dụng lần cuối để đảm bảo không dính lỗi biên dịch (Compilation/Syntax Error)[cite: 306].
+3. Đổi tên thư mục gốc của dự án chính xác thành `MMA301PE_SP26_StudentCode` (Ví dụ: `MMA301PE_SP26_SE181234`)[cite: 303].
+4. Xóa thư mục `node_modules` cho nhẹ máy rồi nén thành file `.zip` nộp bài lên hệ thống[cite: 333].

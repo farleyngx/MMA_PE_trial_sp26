@@ -1,98 +1,259 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
-
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import React, { useState, useCallback, useMemo } from 'react';
+import {
+  StyleSheet,
+  View,
+  Text,
+  FlatList,
+  ActivityIndicator,
+  TouchableOpacity,
+  ScrollView,
+  RefreshControl,
+  Alert,
+} from 'react-native';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { Food } from '../../types/food';
+import { getFoods } from '../../services/foodService';
+import { getFavorites, addFavorite } from '../../utils/storage';
+import { FoodItem } from '../../components/FoodItem';
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const router = useRouter();
+  const [foods, setFoods] = useState<Food[]>([]);
+  const [favorites, setFavorites] = useState<Food[]>([]);
+  const [selectedNation, setSelectedNation] = useState<string>('All');
+  const [loading, setLoading] = useState<boolean>(true);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  const loadData = async () => {
+    setLoading(true);
+    setErrorMessage(null);
+    try {
+      const data = await getFoods();
+      // Descending order by calories
+      const sorted = [...data].sort((a, b) => b.calories - a.calories);
+      setFoods(sorted);
+    } catch (error: any) {
+      setErrorMessage(error?.message || 'Error loading foods list.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadFavs = async () => {
+    const favs = await getFavorites();
+    setFavorites(favs);
+  };
+
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+      loadFavs();
+    }, [])
+  );
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadData();
+    await loadFavs();
+    setRefreshing(false);
+  };
+
+  // Extract unique nations for filter chips
+  const nations = useMemo(() => {
+    const nationSet = new Set<string>();
+    foods.forEach((item) => {
+      if (item.nation) nationSet.add(item.nation);
+    });
+    return ['All', ...Array.from(nationSet).sort()];
+  }, [foods]);
+
+  // Filter foods by selected nation
+  const filteredFoods = useMemo(() => {
+    if (selectedNation === 'All') return foods;
+    return foods.filter((item) => item.nation === selectedNation);
+  }, [foods, selectedNation]);
+
+  const handleToggleFavorite = async (item: Food) => {
+    const isFav = favorites.some((f) => f.id === item.id);
+    if (!isFav) {
+      await addFavorite(item);
+      await loadFavs();
+      Alert.alert('Success', `Added "${item.foodName}" to your Favorites!`);
+    } else {
+      Alert.alert('Notice', `"${item.foodName}" is already in your Favorites.`);
+    }
+  };
+
+  const handleNavigateDetail = (item: Food) => {
+    router.push({
+      pathname: '/detail',
+      params: { food: JSON.stringify(item) },
+    });
+  };
+
+  return (
+    <View style={styles.container}>
+      {/* Nation Filter Bar */}
+      <View style={styles.filterSection}>
+        <Text style={styles.filterTitle}>Filter by Nation:</Text>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterScroll}
+        >
+          {nations.map((nation) => {
+            const isSelected = selectedNation === nation;
+            return (
+              <TouchableOpacity
+                key={nation}
+                activeOpacity={0.7}
+                onPress={() => setSelectedNation(nation)}
+                style={[styles.chip, isSelected && styles.chipActive]}
+              >
+                <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>
+                  {nation}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      {/* Main Content */}
+      {loading ? (
+        <View style={styles.centerContainer}>
+          <ActivityIndicator size="large" color="#1976d2" />
+          <Text style={styles.loadingText}>Loading delicious foods...</Text>
+        </View>
+      ) : errorMessage ? (
+        <View style={styles.centerContainer}>
+          <Text style={styles.errorTitle}>Error Loading Data</Text>
+          <Text style={styles.errorText}>{errorMessage}</Text>
+          <TouchableOpacity style={styles.retryButton} onPress={loadData}>
+            <Text style={styles.retryText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <FlatList
+          data={filteredFoods}
+          keyExtractor={(item) => item.id.toString()}
+          contentContainerStyle={styles.listContainer}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#1976d2']} />
+          }
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <Text style={styles.emptyText}>No food items found for "{selectedNation}".</Text>
+            </View>
+          }
+          renderItem={({ item }) => {
+            const isFav = favorites.some((f) => f.id === item.id);
+            return (
+              <FoodItem
+                food={item}
+                isFav={isFav}
+                onPress={() => handleNavigateDetail(item)}
+                onToggleFavorite={() => handleToggleFavorite(item)}
+              />
+            );
+          }}
+        />
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  container: {
+    flex: 1,
+    backgroundColor: '#f5f5f7',
   },
-  stepContainer: {
+  filterSection: {
+    backgroundColor: '#ffffff',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e0e0e0',
+  },
+  filterTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#616161',
+    marginBottom: 8,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  filterScroll: {
     gap: 8,
+    paddingRight: 16,
+  },
+  chip: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: '#f0f0f0',
+    borderWidth: 1,
+    borderColor: '#e0e0e0',
+  },
+  chipActive: {
+    backgroundColor: '#1976d2',
+    borderColor: '#1976d2',
+  },
+  chipText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#424242',
+  },
+  chipTextActive: {
+    color: '#ffffff',
+    fontWeight: '700',
+  },
+  listContainer: {
+    padding: 16,
+    paddingBottom: 30,
+  },
+  centerContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 15,
+    color: '#616161',
+  },
+  errorTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#c62828',
     marginBottom: 8,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  errorText: {
+    fontSize: 14,
+    color: '#616161',
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+  retryButton: {
+    backgroundColor: '#1976d2',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  retryText: {
+    color: '#ffffff',
+    fontWeight: 'bold',
+    fontSize: 14,
+  },
+  emptyContainer: {
+    padding: 40,
+    alignItems: 'center',
+  },
+  emptyText: {
+    fontSize: 15,
+    color: '#757575',
+    textAlign: 'center',
   },
 });
