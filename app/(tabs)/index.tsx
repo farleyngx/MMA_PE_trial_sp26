@@ -1,20 +1,20 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
-  StyleSheet,
-  View,
-  Text,
-  FlatList,
   ActivityIndicator,
-  TouchableOpacity,
-  ScrollView,
-  RefreshControl,
   Alert,
+  FlatList,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
-import { useRouter, useFocusEffect } from 'expo-router';
-import { Food } from '../../types/food';
-import { getFoods } from '../../services/foodService';
-import { getFavorites, addFavorite } from '../../utils/storage';
 import { FoodItem } from '../../components/FoodItem';
+import { getFoods } from '../../services/foodService';
+import { Food } from '../../types/food';
+import { addFavorite, getFavorites } from '../../utils/storage';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -144,7 +144,7 @@ export default function HomeScreen() {
           }
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <Text style={styles.emptyText}>No food items found for "{selectedNation}".</Text>
+              <Text style={styles.emptyText}>No food items found for &quot;{selectedNation}&quot;.</Text>
             </View>
           }
           renderItem={({ item }) => {
